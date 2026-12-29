@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Maqam Quran</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Amiri&family=Alegreya+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#eef3f1;--card:#fff;--ink:#10272b;--a:#0d6b6e;--g:#a87b14}
+@media(prefers-color-scheme:dark){:root{--bg:#0e2025;--card:#163038;--ink:#e6f0ec;--a:#4fc3b8;--g:#e0b552}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 'Alegreya Sans',sans-serif;padding:env(safe-area-inset-top) 14px 90px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border-radius:0;background:none;color:var(--ink)}nav .on{color:var(--a);border-top:3px solid var(--a)}
+button,select,input{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--a);background:var(--card);color:var(--ink);margin:3px 0;max-width:100%}
+button{background:var(--a);color:var(--bg)}section{display:none}section.on{display:block}
+.v{background:var(--card);padding:12px;margin:10px 0;border-radius:6px}.ar{font:28px/2.1 Amiri,serif;direction:rtl}
+.deg{display:inline-block;border-bottom:4px solid var(--g);padding:0 6px;margin:2px}#log{white-space:pre-wrap}
+</style></head><body>
+<section id="read" class="on"><h1>Quran</h1><select id="surah"></select> <select id="reciter"></select><p><small>Translation: Dr. Mustafa Khattab, The Clear Quran, via Quran.com</small></p><div id="verses">Loading…</div></section>
+<section id="learn"><h1>Learn the maqamat</h1><select id="mq"></select> <button id="hear">Hear the scale</button><p id="info"></p><h2>Ear test</h2><button id="quiz">Play a mystery maqam</button> <select id="ans"></select> <button id="check">Check</button><p id="qr"></p></section>
+<section id="rec"><h1>Recite</h1><p id="target">No ayah chosen. Tap “Practise” on an ayah, or just record.</p><label>Maqam you are aiming for <select id="aim"></select></label><br><button id="mic">Start recording</button> <audio id="mine" controls></audio><p>Or analyse a recitation file: <input type="file" id="file" accept="audio/*"></p><div class="v" id="out">Recite for at least 10 seconds and end on your home note.</div><h2>Saved references</h2><div id="saved"></div></section>
+<section id="chat"><h1>Coach</h1><p><small>The coach reads your pitch results, not your audio, and cannot judge tajweed. It needs your own Anthropic API key (billed to you), stored only on this device.</small></p><input id="key" type="password" placeholder="API key"><div id="log"></div><input id="msg" placeholder="Ask about maqamat or your last grade"> <button id="send">Send</button></section>
+<nav></nav>
+<script>
+const $=id=>document.getElementById(id),el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x||'';if(c)e.className=c;return e};
+const store={get(k,d){try{return JSON.parse(localStorage[k])}catch{return d}},set(k,v){try{localStorage[k]=JSON.stringify(v)}catch{}}};
+const M={Bayati:[[0,1.5,3,5,7,8,10],'Warm and grounded. A common starting point.'],Rast:[[0,2,3.5,5,7,9,10.5],'Stately and balanced, with half-flat 3rd and 7th.'],Hijaz:[[0,1,4,5,7,8,10],'Yearning. Listen for the wide gap between 2nd and 3rd.'],Saba:[[0,1.5,3,4,7,8,10],'Sorrowful. The lowered 4th is its signature.'],Sikah:[[0,1.5,3.5,5.5,7,8.5,10.5],'Tender. Starts on a half-flat note.'],Nahawand:[[0,2,3,5,7,8,10],'Reflective, close to a minor scale.'],Ajam:[[0,2,4,5,7,9,11],'Bright and majestic, close to a major scale.'],Kurd:[[0,1,3,5,7,8,10],'Soft and plain, with a low 2nd.']};
+['Read','Learn','Recite','Coach'].forEach((n,i)=>{const id=['read','learn','rec','chat'][i],b=el('button',n,i?'':'on');b.id='tab-'+id;b.onclick=()=>show(id);document.querySelector('nav').append(b)});
+function show(id){document.querySelectorAll('section,nav button').forEach(e=>e.classList.toggle('on',e.id==id||e.id=='tab-'+id))}
+for(const s of ['mq','ans','aim'])for(const n in M)$(s).add(new Option(n));
+let ac;const ctx=()=>(ac=ac||new AudioContext(),ac.resume(),ac);
+function scale(n){const c=ctx();[...M[n][0],12,...[...M[n][0]].reverse()].forEach((s,i)=>{const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+i*.5;o.type='triangle';o.frequency.value=220*2**(s/12);g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.48);o.connect(g).connect(c.destination);o.start(t);o.stop(t+.5)})}
+function info(){const [s,d]=M[$('mq').value];$('info').replaceChildren(el('div',d),...s.map(x=>el('span',x,'deg')),el('div','Steps in semitones above the home note'))}
+$('mq').onchange=info;info();$('hear').onclick=()=>scale($('mq').value);
+let secret;$('quiz').onclick=()=>{const k=Object.keys(M);secret=secret&&!$('qr').textContent?secret:k[Math.random()*k.length|0];$('qr').textContent='';scale(secret)};
+$('check').onclick=()=>{if(secret){$('qr').textContent=$('ans').value==secret?'Correct, that was '+secret+'.':'That was '+secret+'.';}};
+// Quran
+const R={'Alafasy':'Alafasy_128kbps','Al-Husary':'Husary_128kbps','Abdul Basit':'Abdul_Basit_Murattal_192kbps','Al-Minshawi':'Minshawy_Murattal_128kbps','As-Sudais':'Abdurrahmaan_As-Sudais_192kbps'};
+for(const n in R)$('reciter').add(new Option(n,R[n]));
+const player=new Audio(),p3=n=>String(n).padStart(3,'0'),api='https://api.quran.com/api/v4/';
+const url=k=>{const [s,a]=k.split(':');return `https://everyayah.com/data/${$('reciter').value}/${p3(s)}${p3(a)}.mp3`};
+const play=k=>{player.src=url(k);player.play().catch(()=>alert('Could not play this audio. Check your connection.'))};
+let current='';
+async function load(n){const box=$('verses');box.textContent='Loading…';try{let all=[],page=1;while(page){const r=await fetch(`${api}verses/by_chapter/${n}?translations=131&fields=text_uthmani&per_page=50&page=${page}`);if(!r.ok)throw 0;const j=await r.json();all.push(...j.verses);page=j.pagination.next_page}
+if($('surah').value!=n)return;box.replaceChildren(...all.map(v=>{const d=el('div','','v'),k=v.verse_key,t=v.translations?.[0]?.text,l=el('button','Listen'),pr=el('button','Practise');l.onclick=()=>play(k);pr.onclick=()=>{current=k;$('target').replaceChildren(el('div','Practising ayah '+k),el('div',v.text_uthmani,'ar'));const b=el('button','Hear reciter');b.onclick=()=>play(k);$('target').append(b);show('rec')};
+d.append(el('div',v.text_uthmani,'ar'),el('p',t?k+'  '+t.replace(/<sup.*?<\/sup>/g,'').replace(/<[^>]+>/g,''):'Translation unavailable from Quran.com'),l,' ',pr);return d}))}catch{box.textContent='Could not load this surah. Check your connection and pick it again.'}}
+$('surah').onchange=e=>load(e.target.value);
+fetch(api+'chapters').then(r=>r.json()).then(j=>{j.chapters.forEach(c=>$('surah').add(new Option(c.id+'. '+c.name_simple,c.id)));load(1)}).catch(()=>$('verses').textContent='Could not reach Quran.com. Reopen the app when online.');
+// pitch and maqam
+function pitch(b,sr){let e=0;for(const x of b)e+=x*x;if(e/b.length<.0001)return;const lo=sr/600|0,hi=sr/70|0,c=[];for(let l=lo;l<=hi;l++){let s=0,p=0;for(let i=0;i<1024;i++){s+=b[i]*b[i+l];p+=b[i]**2+b[i+l]**2}c[l]=2*s/p}let max=Math.max(...c.slice(lo));if(max<.7)return;for(let l=lo+1;l<hi;l++)if(c[l]>.9*max&&c[l]>=c[l-1]&&c[l]>=c[l+1])return sr/l}
+let last=null;
+function analyse(data,sr){const st=[];for(let i=0;i+2048<data.length;i+=sr/20|0){const f=pitch(data.subarray(i,i+2048),sr);if(f)st.push(12*Math.log2(f/55))}
+if(st.length<60){$('out').textContent='Not enough clear singing. Record longer in a quiet room, without echo.';return}
+const end=st.slice(-15).sort((a,b)=>a-b)[7],res=Object.entries(M).map(([n,[s]])=>{let best={score:-1};for(let o=-.5;o<=.5;o+=.1){const t=end+o;let fit=0;const used=new Set;for(const x of st){const r=((x-t)%12+12)%12;let d=9,k=0;[...s,12].forEach((v,i)=>{if(Math.abs(r-v)<d){d=Math.abs(r-v);k=i%7}});const w=Math.max(0,1-d/.6);fit+=w;if(w>.5)used.add(k)}const score=fit/st.length*(.7+.3*used.size/7)-Math.abs(o)*.1;if(score>best.score)best={n,score}}return best}).sort((a,b)=>b.score-a.score);
+const aim=$('aim').value,grade=Math.round(res.find(r=>r.n==aim).score*100),close=res[0].score-res[1].score<.04;
+last={ayah:current,aim,grade,top:res.slice(0,3).map(r=>r.n+' '+Math.round(r.score*100))};
+$('out').replaceChildren(el('h2',(close?'Unsure, possibly ':'Sounds like ')+res[0].n+(close?' or '+res[1].n:'')),el('div','Pitch fit to '+aim+': '+grade+' out of 100'),el('div','Closest matches: '+last.top.join(', ')),el('small','An estimate from pitch only. Confirm with a teacher.'));
+const b=el('button','Save as a '+aim+' reference');b.onclick=()=>{if(!current)return alert('Choose an ayah first.');const s=store.get('refs',[]);s.push({k:current,m:aim,r:$('reciter').value});store.set('refs',s);saved()};$('out').append(el('br'),b)}
+function saved(){$('saved').replaceChildren(...store.get('refs',[]).map(x=>{const b=el('button',x.m+', ayah '+x.k);b.onclick=()=>{$('reciter').value=x.r;$('aim').value=x.m;play(x.k)};return b}))}saved();
+async function decode(blob){try{const a=await ctx().decodeAudioData(await blob.arrayBuffer());$('out').textContent='Analysing…';setTimeout(()=>analyse(a.getChannelData(0).subarray(0,a.sampleRate*90),a.sampleRate),50)}catch{$('out').textContent='Could not read that audio. Try an MP3 or M4A file.'}}
+$('file').onchange=e=>e.target.files[0]&&decode(e.target.files[0]);
+let mr;$('mic').onclick=async()=>{if(mr?.state=='recording'){mr.stop();return}try{player.pause();ctx();const s=await navigator.mediaDevices.getUserMedia({audio:true}),parts=[];mr=new MediaRecorder(s);mr.ondataavailable=e=>parts.push(e.data);mr.onstop=()=>{s.getTracks().forEach(t=>t.stop());$('mic').textContent='Start recording';const b=new Blob(parts,{type:mr.mimeType});$('mine').src=URL.createObjectURL(b);decode(b)};mr.start();$('mic').textContent='Stop and grade'}catch{$('out').textContent='Microphone blocked. Allow it in your phone settings and use the https address.'}};
+// coach
+const hist=[];$('key').value=store.get('key','');$('key').onchange=e=>store.set('key',e.target.value.trim());
+$('send').onclick=async()=>{const q=$('msg').value.trim(),k=$('key').value.trim();if(!q)return;if(!k){$('log').textContent='Add your API key above first.';return}$('send').disabled=true;const msgs=[...hist,{role:'user',content:q}];
+try{const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-5-6',max_tokens:2000,system:'You are a respectful Quran maqam coach. You cannot hear audio and must not claim to assess tajweed; advise a qualified teacher for that. Do not quote Quran text from memory. Be brief. Latest pitch analysis: '+JSON.stringify(last),messages:msgs})});const j=await r.json();if(!r.ok)throw Error(j.error?.message);const a=j.content.map(c=>c.text||'').join('');hist.push(msgs.at(-1),{role:'assistant',content:a});$('log').textContent=hist.map(m=>(m.role=='user'?'You: ':'Coach: ')+m.content).join('\n\n');$('msg').value=''}catch(e){$('log').textContent='Could not reach the coach: '+e.message}$('send').disabled=false};
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
